@@ -1,34 +1,63 @@
-<!-- components/ui/Button.vue -->
+<template>
+  <component
+    :is="asChild ? 'div' : 'button'"
+    data-slot="button"
+    :class="buttonClasses"
+    ref="buttonRef"
+    v-bind="$attrs"
+  >
+    <slot />
+  </component>
+</template>
 
-<!--
-  SCRIPT 1: Normal <script> for Public Exports
-  This block is for code that needs to be imported by other files.
-  We define and export `buttonVariants` here.
--->
-<script lang="ts">
-import { cva } from "class-variance-authority";
+<script setup lang="ts">
+import { ref, computed, useAttrs } from "vue";
+import { cva, type VariantProps } from "class-variance-authority"; // IMPORTANT: This is the new dependency
 
-export const buttonVariants = cva(
+// Define props for the component, equivalent to React's props interface
+interface ButtonProps {
+  className?: string;
+  variant?:
+    | "default"
+    | "destructive"
+    | "outline"
+    | "secondary"
+    | "ghost"
+    | "link";
+  size?: "default" | "sm" | "lg" | "icon";
+  asChild?: boolean;
+}
+
+const props = withDefaults(defineProps<ButtonProps>(), {
+  variant: "default",
+  size: "default",
+  asChild: false,
+});
+
+// A template ref to expose the underlying button/div element
+const buttonRef = ref<HTMLButtonElement | HTMLDivElement | null>(null);
+
+// The cva (class-variance-authority) definition remains largely the same
+const buttonVariants = cva(
   "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90",
+        default: "bg-blue-600 text-white hover:bg-blue-700", // Adjusted to typical Tailwind primary colors
         destructive:
-          "bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/60",
+          "bg-red-600 text-white hover:bg-red-700 focus-visible:ring-red-200 dark:focus-visible:ring-red-400 dark:bg-red-600/60",
         outline:
-          "border bg-background text-foreground hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50",
-        secondary:
-          "bg-secondary text-secondary-foreground hover:bg-secondary/80",
+          "border border-gray-300 bg-white text-gray-800 hover:bg-gray-100 hover:text-gray-900 dark:bg-gray-700/30 dark:border-gray-600 dark:hover:bg-gray-700/50",
+        secondary: "bg-gray-200 text-gray-800 hover:bg-gray-300", // Adjusted to typical Tailwind secondary colors
         ghost:
-          "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
-        link: "text-primary underline-offset-4 hover:underline",
+          "hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-gray-700/50",
+        link: "text-blue-600 underline-offset-4 hover:underline",
       },
       size: {
         default: "h-9 px-4 py-2 has-[>svg]:px-3",
         sm: "h-8 rounded-md gap-1.5 px-3 has-[>svg]:px-2.5",
         lg: "h-10 rounded-md px-6 has-[>svg]:px-4",
-        icon: "size-9 rounded-md",
+        icon: "size-9 rounded-md", // Equivalent to `size-9` in Tailwind for square
       },
     },
     defaultVariants: {
@@ -37,58 +66,31 @@ export const buttonVariants = cva(
     },
   }
 );
-</script>
 
-<!--
-  SCRIPT 2: <script setup> for Component Logic
-  This block contains all the internal logic for the component instance.
--->
-<script setup lang="ts">
-import { computed, useAttrs } from "vue";
-import type { VariantProps } from "class-variance-authority";
-import { cn } from "./utils"; // Assuming your cn function is in utils
-
-// Define the variant props type using the exported `buttonVariants`
-type ButtonVariantProps = VariantProps<typeof buttonVariants>;
-
-// Define component props. The `as` prop replaces the `asChild` pattern.
-const props = withDefaults(
-  defineProps<{
-    variant?: ButtonVariantProps["variant"];
-    size?: ButtonVariantProps["size"];
-    as?: string | object; // Can be 'a', 'div', or a component like RouterLink
-  }>(),
-  {
-    as: "button", // Default to a <button> element
-  }
-);
-
-// Get all non-prop attributes passed from the parent (e.g., class, id, href)
-const attrs = useAttrs();
-
-// Create the final class list by merging CVA variants with any class from the parent
-const buttonClasses = computed(() =>
-  cn(
-    buttonVariants({ variant: props.variant, size: props.size }),
-    attrs.class as string // Safely cast attrs.class to string
-  )
-);
-
-// Filter out the 'class' attribute from being bound directly via v-bind="$attrs"
-// This prevents it from being applied twice to the element.
-const filteredAttrs = computed(() => {
-  const newAttrs = { ...attrs };
-  delete newAttrs.class;
-  return newAttrs;
+// Computed property to get the final class string from CVA
+const buttonClasses = computed(() => {
+  // Apply the base classes from cva, then add any custom className passed via props
+  return buttonVariants({
+    variant: props.variant,
+    size: props.size,
+    className: props.className,
+  });
 });
+
+// Expose the template ref to the parent component, similar to forwardRef
+defineExpose({
+  buttonRef,
+});
+
+// useAttrs is used to pass down any attributes not defined as props directly to the root element.
+// This is important for things like 'onClick', 'id', 'data-*' attributes etc.
+const attrs = useAttrs();
 </script>
 
-<template>
-  <!-- 
-    The <component :is="..."> tag dynamically renders the element or component
-    specified in the `as` prop. This is the Vue equivalent of Radix's `asChild`.
-  -->
-  <component :is="as" :class="buttonClasses" v-bind="filteredAttrs">
-    <slot />
-  </component>
-</template>
+<style scoped>
+/*
+  The majority of the styling is handled by Tailwind CSS utility classes
+  generated by the `cva` function.
+  This <style> block is typically empty for such utility-first components.
+*/
+</style>

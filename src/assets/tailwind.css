@@ -1,0 +1,7 @@
+/* src/assets/tailwind.css */
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ... rest of your custom CSS variables and @layer rules ... */
